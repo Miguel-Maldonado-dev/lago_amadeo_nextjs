@@ -230,4 +230,56 @@ describe('DataTable', () => {
       expect(screen.getByText('Fila 1').closest('tr')).not.toHaveClass('cursor-pointer')
     })
   })
+
+  describe('modo servidor', () => {
+    const servidor = (extra: Partial<NonNullable<Parameters<typeof DataTable<Persona>>[0]['server']>> = {}) => ({
+      pagina: 3,
+      filas: 10,
+      total: 1103,
+      orden: null,
+      onPagina: vi.fn(),
+      onFilas: vi.fn(),
+      onOrden: vi.fn(),
+      ...extra,
+    })
+
+    it('muestra el total del servidor y no reordena ni corta filas', () => {
+      render(<DataTable columns={personaColumns} rows={personas} getRowKey={(r) => r.id} server={servidor()} />)
+      expect(screen.getByText('Mostrando 21 a 25 de 1103 registros')).toBeInTheDocument()
+      expect(nombreCells()).toEqual(['Mario', '—', 'Zoe', 'Ana', 'beto'])
+    })
+
+    it('avisa cambios de página, tamaño y orden', async () => {
+      const s = servidor()
+      render(<DataTable columns={personaColumns} rows={personas} getRowKey={(r) => r.id} server={s} />)
+      await userEvent.click(screen.getByRole('button', { name: 'Página siguiente' }))
+      expect(s.onPagina).toHaveBeenCalledWith(4)
+      await userEvent.click(screen.getByRole('button', { name: 'Nombre' }))
+      expect(s.onOrden).toHaveBeenCalledWith({ clave: 'nombre', dir: 'desc' })
+      expect(nombreCells()).toEqual(['Mario', '—', 'Zoe', 'Ana', 'beto'])
+      await userEvent.click(screen.getByRole('combobox'))
+      await userEvent.click(screen.getByRole('option', { name: '25' }))
+      expect(s.onFilas).toHaveBeenCalledWith(25)
+    })
+
+    it('si ya está en desc, el clic pide asc', async () => {
+      const s = servidor({ orden: { clave: 'nombre', dir: 'desc' } })
+      render(<DataTable columns={personaColumns} rows={personas} getRowKey={(r) => r.id} server={s} />)
+      expect(screen.getByRole('columnheader', { name: 'Nombre' })).toHaveAttribute('aria-sort', 'descending')
+      await userEvent.click(screen.getByRole('button', { name: 'Nombre' }))
+      expect(s.onOrden).toHaveBeenCalledWith({ clave: 'nombre', dir: 'asc' })
+    })
+
+    it('cargando marca la tabla como ocupada', () => {
+      const { container } = render(
+        <DataTable columns={personaColumns} rows={personas} getRowKey={(r) => r.id} server={servidor({ cargando: true })} />,
+      )
+      expect(container.querySelector('[aria-busy="true"]')).not.toBeNull()
+    })
+
+    it('con total 0 muestra el estado vacío', () => {
+      render(<DataTable columns={personaColumns} rows={[]} getRowKey={(r) => r.id} server={servidor({ total: 0 })} emptyTitle="Nada" />)
+      expect(screen.getByText('Nada')).toBeInTheDocument()
+    })
+  })
 })

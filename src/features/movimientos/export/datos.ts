@@ -8,7 +8,8 @@ type Movimiento = Views<'movimientos_info'>
 /** Una fila exportada: mismas columnas que la tabla. Los egresos van en negativo, como el "- $" de pantalla. */
 export type FilaExport = { tipo: string; descripcion: string; importe: number; fecha: string }
 
-export type FiltrosMovimientos = { query: string; anio: number | null; mes: number | null; tipo: number | null }
+export type { FiltrosMovimientos } from '../listado'
+import type { FiltrosMovimientos } from '../listado'
 
 export type MetaExport = { filtros: string; generado: string; totales: { ingresos: number; egresos: number } }
 
@@ -41,7 +42,7 @@ export function describirFiltros(f: FiltrosMovimientos): string {
     `Mes: ${f.mes === null ? 'Todos' : MESES[f.mes - 1]}`,
     `Tipo: ${f.tipo === null ? 'Todos' : (TIPOS[f.tipo] ?? 'Todos')}`,
   ]
-  const query = f.query.trim()
+  const query = f.q.trim()
   if (query) partes.push(`Búsqueda: "${query}"`)
   return partes.join(' · ')
 }

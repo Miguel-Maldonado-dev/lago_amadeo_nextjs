@@ -12,14 +12,14 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { todayISO } from '@/lib/dates'
 import { descargar } from '@/lib/download'
-import type { Views } from '@/lib/supabase/types'
+import type { Orden } from '@/lib/listado'
 import {
   describirFiltros,
   filasExport,
   nombreArchivo,
-  resumenExport,
   type FiltrosMovimientos,
 } from '../export/datos'
+import { obtenerMovimientosParaExportar } from '../export/actions'
 
 type Formato = 'xlsx' | 'pdf'
 
@@ -30,24 +30,33 @@ const MIME: Record<Formato, string> = {
 
 /** Exporta las filas ya filtradas de la tabla. Las librerías de Excel y PDF se cargan solo al exportar. */
 export function ExportarMovimientos({
-  rows,
   filtros,
+  orden,
+  total,
 }: {
-  rows: Views<'movimientos_info'>[]
   filtros: FiltrosMovimientos
+  orden: Orden
+  total: number
 }) {
   const [generando, setGenerando] = useState(false)
 
   async function exportar(formato: Formato) {
     setGenerando(true)
     try {
+      // La tabla solo tiene la página visible: el servidor devuelve todas las filas filtradas.
+      const resultado = await obtenerMovimientosParaExportar(filtros, orden)
+      if (!resultado.ok) {
+        toast.error(resultado.error)
+        return
+      }
+      const { rows, totales } = resultado.data
       const { crearExcel, crearPdf } = await import('../export/generar')
       const filas = filasExport(rows)
       const hoy = todayISO()
       const contenido =
         formato === 'xlsx'
           ? await crearExcel(filas)
-          : crearPdf(filas, { filtros: describirFiltros(filtros), generado: hoy, totales: resumenExport(rows) })
+          : crearPdf(filas, { filtros: describirFiltros(filtros), generado: hoy, totales })
       descargar(new Blob([contenido], { type: MIME[formato] }), nombreArchivo(formato, hoy))
     } catch {
       toast.error('No se pudo generar el archivo. Inténtalo de nuevo.')
@@ -59,7 +68,7 @@ export function ExportarMovimientos({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="secondary" disabled={rows.length === 0} loading={generando}>
+        <Button type="button" variant="secondary" disabled={total === 0} loading={generando}>
           {generando ? null : <Download />}
           Exportar
         </Button>

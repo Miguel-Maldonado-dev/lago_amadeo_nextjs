@@ -1,6 +1,6 @@
 'use client'
 
-import { DataTable, type Column } from '@/components/data-table'
+import { DataTable, type Column, type ServerPagination } from '@/components/data-table'
 import { Money } from '@/components/money'
 import { TIPO_MOVIMIENTO } from '@/lib/constants'
 import { formatDate } from '@/lib/dates'
@@ -42,15 +42,16 @@ const columns: Column<Movimiento>[] = [
   },
 ]
 
-export function MovimientosTable({ rows }: { rows: Movimiento[] }) {
+export function MovimientosTable({ rows, server }: { rows: Movimiento[]; server?: ServerPagination }) {
   return (
     <DataTable
+      server={server}
       columns={columns}
       rows={rows}
       getRowKey={(r) => r.id!}
       entityLabel="movimientos"
       emptyTitle="Sin movimientos"
-      emptyDescription="Aún no hay movimientos registrados."
+      emptyDescription="No hay movimientos que coincidan con los filtros."
     />
   )
 }

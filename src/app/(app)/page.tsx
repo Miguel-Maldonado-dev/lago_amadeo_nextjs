@@ -5,14 +5,14 @@ import { ResumenMeses } from '@/features/dashboard/components/resumen-mensual'
 import { UltimosMovimientos } from '@/features/dashboard/components/ultimos-movimientos'
 import { getResumenFinanciero } from '@/features/dashboard/queries'
 import { listDomicilios } from '@/features/domicilios/queries'
-import { listMovimientos } from '@/features/movimientos/queries'
+import { listUltimosMovimientos } from '@/features/movimientos/queries'
 import { createClient } from '@/lib/supabase/server'
 
 export default async function DashboardPage() {
   const supabase = await createClient()
   const [resumen, movimientos, domicilios] = await Promise.all([
     getResumenFinanciero(supabase),
-    listMovimientos(supabase),
+    listUltimosMovimientos(supabase, 5),
     listDomicilios(supabase),
   ])
   return (
@@ -21,7 +21,7 @@ export default async function DashboardPage() {
       <ResumenCards resumen={resumen} totalUnidades={domicilios.length} />
       <ResumenMeses resumen={resumen} />
       <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
-        <UltimosMovimientos rows={movimientos.slice(0, 5)} />
+        <UltimosMovimientos rows={movimientos} />
         <EstadoCuotas rows={domicilios} />
       </div>
     </div>

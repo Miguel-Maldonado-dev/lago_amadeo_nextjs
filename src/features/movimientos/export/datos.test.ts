@@ -32,13 +32,13 @@ describe('resumenExport', () => {
 
 describe('describirFiltros', () => {
   it('sin filtros indica todos', () => {
-    expect(describirFiltros({ query: '', anio: null, mes: null, tipo: null })).toBe(
+    expect(describirFiltros({ q: '', anio: null, mes: null, tipo: null })).toBe(
       'Año: Todos · Mes: Todos · Tipo: Todos',
     )
   })
 
   it('nombra los filtros aplicados y la búsqueda', () => {
-    expect(describirFiltros({ query: ' agua ', anio: 2026, mes: 3, tipo: 2 })).toBe(
+    expect(describirFiltros({ q: ' agua ', anio: 2026, mes: 3, tipo: 2 })).toBe(
       'Año: 2026 · Mes: Marzo · Tipo: Egreso · Búsqueda: "agua"',
     )
   })

@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import type { PagoInfo } from '../queries'
+import type { PagoListado as PagoInfo } from '../queries'
 import { PagosTable } from './pagos-table'
 
 test('referencia truncada, copiar y recibo', () => {

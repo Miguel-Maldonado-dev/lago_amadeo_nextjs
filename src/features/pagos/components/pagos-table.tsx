@@ -1,13 +1,14 @@
 'use client'
 
-import { DataTable, type Column } from '@/components/data-table'
+import { DataTable, type Column, type ServerPagination } from '@/components/data-table'
 import { CopyButton } from '@/components/copy-button'
 import { Money } from '@/components/money'
 import { formatDate } from '@/lib/dates'
-import type { PagoInfo } from '../queries'
+import type { PagoListado } from '../queries'
 import { ReciboButton } from './recibo-button'
 
-const columns: Column<PagoInfo>[] = [
+// Las claves ordenables coinciden con ORDEN_PAGOS (orden en el servidor).
+const columns: Column<PagoListado>[] = [
   {
     key: 'referencia',
     header: 'Referencia',
@@ -23,9 +24,10 @@ const columns: Column<PagoInfo>[] = [
       ) : (
         '—'
       ),
+    sortValue: (r) => r.referencia ?? '',
   },
   { key: 'concepto', header: 'Concepto', cell: (r) => r.concepto, sortValue: (r) => r.concepto ?? '' },
-  { key: 'direccion', header: 'Domicilio', cell: (r) => r.direccion, sortValue: (r) => r.direccion ?? '' },
+  { key: 'direccion', header: 'Domicilio', cell: (r) => r.direccion },
   {
     key: 'importe',
     header: 'Importe',
@@ -34,7 +36,7 @@ const columns: Column<PagoInfo>[] = [
     sortValue: (r) => r.importe ?? 0,
   },
   {
-    key: 'fecha_pago',
+    key: 'fecha',
     header: 'Fecha de pago',
     hideBelow: 'md',
     cell: (r) => formatDate(r.fecha_pago),
@@ -43,15 +45,16 @@ const columns: Column<PagoInfo>[] = [
   { key: 'acciones', header: 'Acciones', align: 'right', cell: (r) => <ReciboButton pagoId={r.id!} /> },
 ]
 
-export function PagosTable({ rows }: { rows: PagoInfo[] }) {
+export function PagosTable({ rows, server }: { rows: PagoListado[]; server?: ServerPagination }) {
   return (
     <DataTable
+      server={server}
       columns={columns}
       rows={rows}
       getRowKey={(r) => r.id!}
       entityLabel="pagos"
       emptyTitle="Sin pagos"
-      emptyDescription="Aún no hay pagos registrados."
+      emptyDescription="No hay pagos que coincidan con los filtros."
     />
   )
 }

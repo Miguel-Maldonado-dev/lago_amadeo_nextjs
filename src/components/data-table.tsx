@@ -45,6 +45,17 @@ export type Column<T> = {
 
 type SortState = { key: string; dir: 'asc' | 'desc' } | null
 
+export type ServerPagination = {
+  pagina: number
+  filas: number
+  total: number
+  orden: { clave: string; dir: 'asc' | 'desc' } | null
+  onPagina: (pagina: number) => void
+  onFilas: (filas: number) => void
+  onOrden: (orden: { clave: string; dir: 'asc' | 'desc' }) => void
+  cargando?: boolean
+}
+
 const DEFAULT_PAGE_SIZE_OPTIONS = [10, 25, 50]
 
 const HIDE_BELOW_CLASS = {
@@ -127,6 +138,7 @@ export function DataTable<T>({
   emptyAction,
   toolbar,
   rowHref,
+  server,
 }: {
   columns: Column<T>[]
   rows: T[]
@@ -140,6 +152,11 @@ export function DataTable<T>({
   toolbar?: ReactNode
   /** Ruta que se abre al hacer clic en la fila; sin ruta, la fila no es clicable. */
   rowHref?: (row: T) => string | undefined
+  /**
+   * Modo servidor: `rows` ya es la página visible. La página, el tamaño y el orden los decide quien
+   * renderiza la tabla (p. ej. desde la URL); aquí solo se muestran y se avisan los cambios.
+   */
+  server?: ServerPagination
 }) {
   const pageSizeId = useId()
   const [page, setPage] = useState(1)
@@ -154,30 +171,43 @@ export function DataTable<T>({
   }
 
   const sorted = useMemo(() => {
-    if (!sort) return rows
+    if (server || !sort) return rows
     const getValue = columns.find((c) => c.key === sort.key)?.sortValue
     if (!getValue) return rows
     return rows
       .map((row) => ({ row, value: getValue(row) }))
       .sort((a, b) => compareValues(a.value, b.value, sort.dir))
       .map((entry) => entry.row)
-  }, [rows, columns, sort])
+  }, [rows, columns, sort, server])
 
-  if (rows.length === 0) {
+  if (server ? server.total === 0 : rows.length === 0) {
     return <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
   }
 
-  const total = sorted.length
-  const totalPages = Math.max(1, Math.ceil(total / size))
-  const current = Math.min(page, totalPages)
-  const start = (current - 1) * size
-  const visible = sorted.slice(start, start + size)
+  const pageSizeValue = server ? server.filas : size
+  const activeSort: SortState = server
+    ? server.orden && { key: server.orden.clave, dir: server.orden.dir }
+    : sort
+  const total = server ? server.total : sorted.length
+  const totalPages = Math.max(1, Math.ceil(total / pageSizeValue))
+  const current = Math.min(server ? server.pagina : page, totalPages)
+  const start = (current - 1) * pageSizeValue
+  const visible = server ? rows : sorted.slice(start, start + pageSizeValue)
   const desde = start + 1
   const hasta = start + visible.length
   const isFirst = current <= 1
   const isLast = current >= totalPages
 
+  const goTo = (p: number) => (server ? server.onPagina(p) : setPage(p))
+  const changeSize = (n: number) => (server ? server.onFilas(n) : setSize(n))
+
   function toggleSort(key: string) {
+    if (server) {
+      // En el servidor siempre hay un orden: el primer clic pide lo más reciente/mayor primero.
+      const dir = server.orden?.clave === key && server.orden.dir === 'desc' ? 'asc' : 'desc'
+      server.onOrden({ clave: key, dir })
+      return
+    }
     setSort((s) => {
       if (s?.key !== key) return { key, dir: 'asc' }
       return s.dir === 'asc' ? { key, dir: 'desc' } : null
@@ -185,20 +215,20 @@ export function DataTable<T>({
   }
 
   return (
-    <div>
+    <div aria-busy={server?.cargando || undefined} className={cn(server?.cargando && 'opacity-60 transition-opacity')}>
       {toolbar ? <div className="px-4 py-3">{toolbar}</div> : null}
       <div className="overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted hover:bg-muted">
               {columns.map((c) => {
-                const active = sort?.key === c.key ? sort.dir : null
+                const active = activeSort?.key === c.key ? activeSort.dir : null
                 const SortIcon = active === 'asc' ? ChevronUp : active === 'desc' ? ChevronDown : ChevronsUpDown
                 return (
                   <TableHead
                     key={c.key}
                     className={columnClass(c)}
-                    aria-sort={c.sortValue ? ariaSort(sort, c.key) : undefined}
+                    aria-sort={c.sortValue ? ariaSort(activeSort, c.key) : undefined}
                   >
                     {c.sortValue ? (
                       <button
@@ -248,7 +278,7 @@ export function DataTable<T>({
             <Label htmlFor={pageSizeId} className="text-[13px] font-normal text-muted-foreground">
               Filas por página
             </Label>
-            <Select value={String(size)} onValueChange={(v) => setSize(Number(v))}>
+            <Select value={String(pageSizeValue)} onValueChange={(v) => changeSize(Number(v))}>
               <SelectTrigger id={pageSizeId} className="w-[72px]">
                 <SelectValue />
               </SelectTrigger>
@@ -262,7 +292,7 @@ export function DataTable<T>({
             </Select>
           </div>
           <nav aria-label="Paginación" className="flex items-center gap-1">
-            <Button variant="secondary" size="icon-sm" aria-label="Primera página" disabled={isFirst} onClick={() => setPage(1)}>
+            <Button variant="secondary" size="icon-sm" aria-label="Primera página" disabled={isFirst} onClick={() => goTo(1)}>
               <ChevronsLeft />
             </Button>
             <Button
@@ -270,7 +300,7 @@ export function DataTable<T>({
               size="icon-sm"
               aria-label="Página anterior"
               disabled={isFirst}
-              onClick={() => setPage(current - 1)}
+              onClick={() => goTo(current - 1)}
             >
               <ChevronLeft />
             </Button>
@@ -286,7 +316,7 @@ export function DataTable<T>({
                   size="icon-sm"
                   aria-label={`Página ${p}`}
                   aria-current={p === current ? 'page' : undefined}
-                  onClick={() => setPage(p)}
+                  onClick={() => goTo(p)}
                 >
                   {p}
                 </Button>
@@ -297,7 +327,7 @@ export function DataTable<T>({
               size="icon-sm"
               aria-label="Página siguiente"
               disabled={isLast}
-              onClick={() => setPage(current + 1)}
+              onClick={() => goTo(current + 1)}
             >
               <ChevronRight />
             </Button>
@@ -306,20 +336,20 @@ export function DataTable<T>({
               size="icon-sm"
               aria-label="Última página"
               disabled={isLast}
-              onClick={() => setPage(totalPages)}
+              onClick={() => goTo(totalPages)}
             >
               <ChevronsRight />
             </Button>
           </nav>
         </div>
         <div className="flex items-center justify-between gap-2 md:hidden">
-          <Button variant="secondary" disabled={isFirst} onClick={() => setPage(current - 1)}>
+          <Button variant="secondary" disabled={isFirst} onClick={() => goTo(current - 1)}>
             Anterior
           </Button>
           <span className="text-[13px] text-muted-foreground">
             Página {current} de {totalPages}
           </span>
-          <Button variant="secondary" disabled={isLast} onClick={() => setPage(current + 1)}>
+          <Button variant="secondary" disabled={isLast} onClick={() => goTo(current + 1)}>
             Siguiente
           </Button>
         </div>
